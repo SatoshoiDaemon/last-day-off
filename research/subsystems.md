@@ -1,5 +1,7 @@
 # Mapa de subsistemas
 
+> Linha de base da M0. Consulte a [atualização da M1](authority-matrix.md) para os resultados posteriores.
+
 Os identificadores T remetem aos [metadados da M0](architecture.md). A segunda coluna registra declarações observadas. A terceira destaca hipóteses ou decisões de projeto que ainda exigem teste. A classificação é funcional e pode atravessar assemblies.
 
 | Área | Evidência confirmada | Hipótese ou questão em aberto |

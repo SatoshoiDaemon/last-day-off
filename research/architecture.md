@@ -1,5 +1,7 @@
 # Arquitetura observada na build 600914
 
+> Linha de base da M0. Consulte a [atualização da M1](content-inventory.md) para os resultados posteriores.
+
 A unidade de análise é o conjunto Android local. As referências T seguidas de um número identificam a posição do tipo em `normalized_result.types` do REA. O [procedimento](toolchain.md) permite consultá-las. Nomes de imagens IL2CPP identificam agrupamentos de tipos, independentemente da existência de DLLs físicas no pacote.
 
 ## Distribuição e runtime confirmados

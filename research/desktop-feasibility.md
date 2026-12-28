@@ -1,5 +1,7 @@
 # Viabilidade desktop
 
+> Linha de base da M0. Consulte a [atualização da M1](desktop-architecture.md) para os resultados posteriores.
+
 **Conclusão preliminar.** O material indica trabalho específico de interface para PC. Não foi identificado um player desktop utilizável nesta distribuição. Para validar a experiência, a opção recomendada é um executável próprio, com conteúdo de teste original.
 
 ## Evidências por força explicativa

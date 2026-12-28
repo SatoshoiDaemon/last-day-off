@@ -1,5 +1,7 @@
 # Viabilidade offline e economia por progressão
 
+> Linha de base da M0. Consulte a [atualização da M1](offline-architecture.md) para os resultados posteriores.
+
 **Parecer.** Há evidência estrutural de escrita local e de coordenação com serviços. A amostra não comprova que seja possível criar um perfil, entrar no mundo, progredir e reabrir o save sem rede. Um protótipo independente pode tornar esse ciclo inteiramente local por decisão de projeto. A extensão do trabalho para uma experiência completa segue indeterminada.
 
 ## O que significa “offline” nos metadados

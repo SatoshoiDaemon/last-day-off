@@ -1,5 +1,7 @@
 # M0 · Relatório técnico de descoberta
 
+> Linha de base da M0. Consulte a [atualização da M1](m1-findings.md) para os resultados posteriores.
+
 **28 de dezembro de 2026 · Last Day on Earth: Survival 1.55.2 · build 600914**
 
 **Recomendação.** Prosseguir com uma prova de conceito desktop independente, limitada a uma sessão local com progressão persistente. Não planejar o projeto com base na disponibilidade de um servidor offline embarcado, de um player desktop ou de código-fonte recuperado. Nenhum dos três foi demonstrado.

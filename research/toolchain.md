@@ -82,3 +82,58 @@ data=artifacts/analysis
 **Limite do REA.** Pelo MCP, `inspect_il2cpp_metadata` com `binary_path` esgotou a estimativa inicial de 1 GiB do índice de ponteiros. Com `max_native_index_bytes=4294967296`, o relatório conjunto excedeu o máximo de 67.108.864 bytes mesmo em modo resumo. A consulta só dos metadados funcionou integralmente. Nenhum vínculo individual de endereço foi validado por esse relatório.
 
 **Contraprova estrutural.** O Cpp2IL reconheceu v39 e ELF, localizou os registros de código e metadados, processou 256.815 definições de método e emitiu 190 DLLs em duas execuções bem-sucedidas. O conjunto de nomes coincidiu com o REA ao remover a extensão `.dll`, inclusive para `__Generated`. Comparar tabelas e nomes é mais útil do que comparar hashes de DLLs regeneradas. Não houve recuperação de IL original, inspeção dinâmica ou validação de execução de métodos.
+
+## M1
+
+Execução em 28/12/2026, mesma build 600914. Todos os dados de jogo são locais e correspondem aos dois manifestos de hashes da M0. As ferramentas adicionais foram instaladas em ambiente virtual privado, separado da análise. Nenhum APK ou relatório precisa ser enviado a um serviço.
+
+### Reprodução
+
+Requer REA 7.2.0 e Cpp2IL prévia 21 conforme a M0. A máquina usou uv 0.14.0, CPython 3.13.18, UnityPy 1.25.4 e dnfile 0.18.0. Para preparar as bibliotecas em outra instalação, execute na raiz com as ferramentas disponíveis. Em ambiente isolado é possível usar os mesmos pacotes previamente obtidos.
+
+```bash
+set -euo pipefail
+umask 077
+mkdir -p .local/m1
+uv venv --python 3.13 .local/m1/venv
+uv pip install --python .local/m1/venv/bin/python UnityPy==1.25.4 dnfile==0.18.0
+```
+
+A reprodução a seguir usa apenas arquivos locais. O script de análise imprime um diretório novo e o comando abaixo seleciona o da própria execução. A M1 substitui seus resumos privados na repetição. Preserve uma cópia local se precisar comparar duas execuções.
+
+```bash
+set -euo pipefail
+umask 077
+python scripts/verify.py
+bash scripts/analyze.sh > .local/m1/baseline.log 2>&1
+out=$(sed -n 's/^Saída privada em //p' .local/m1/baseline.log)
+test -d "$out/structural"
+bash scripts/m1.sh "$out" > .local/m1/replay.log 2>&1
+tail -35 .local/m1/replay.log
+```
+
+### Cobertura e limitações
+
+| Ferramenta | Procedimento e resultado nesta máquina | Limite |
+| --- | --- | --- |
+| REA | Metadados originais para índices e nomes. Depois, `inspect-managed-members` com filtros exatos por tipo nas DLLs, distribuídos em nove recortes de cinco assemblies. 83 tipos, 690 campos e 1.429 métodos, todos com assinaturas decodificadas. | A divisão resolve o tamanho das consultas gerenciadas. O relatório combinado nativo da M0 continua acima do limite. A cobertura completa é relativa à seleção. |
+| Cpp2IL | A repetição da M0 gerou 190 DLLs em modo `dll_empty`. | A estrutura reconstruída contém assinaturas e relações. Não sustenta inferência sobre retornos, valores padrão, ordem de chamadas ou código ativo. |
+| dnfile | Leitura de TypeDef, Extends e InterfaceImpl sem carregar DLLs. Cruzamento de nomes completos com a seleção REA. | A mesma DLL serve às duas ferramentas. Um pai ou interface genérico não expandido recebe o marcador TypeSpec. |
+| UnityPy | Leitura em memória dos 5.080 índices UnityFS sem falha. O leitor usa 6000.3.29f1 como versão alternativa para cabeçalhos que informam 0.0.0, com base no arquivo do player. | Não renderiza os assets, nem comprova compatibilidade de plataforma. Carrega a tabela dos objetos e o contêiner, sem reconstruir toda a lógica serializada. |
+| Ghidra | `rea doctor` marcou o provedor como não configurado. `command -v ghidra analyzeHeadless` e a consulta ao gerenciador de pacotes não localizaram a instalação. | Não houve análise pelo Ghidra. Poderia complementar a validação de referências nativas em recortes autorizados. Nenhum resultado de chamada, seleção de variante ou código de produção é atribuído a ele. |
+
+[structure.py](../scripts/structure.py) consulta os grupos offline, comandos, adaptadores, desktop e autoridade. O script verifica os nomes e a cobertura de cada consulta. Para examinar um tipo sem exportar o conjunto completo, por exemplo, use o comando abaixo.
+
+```bash
+"${REA:-.local/tools/rea}" inspect-managed-members "$out/structural/Client.dll" \
+  --type Assets.Core.Any.BuildExtensions.BuildEmbeddedContent \
+  --detail complete --json > .local/m1/embedded.json
+```
+
+[catalog.py](../scripts/catalog.py) lê o cabeçalho binário de versão 2, a tabela de pares chave/lista, cadeias de fragmentos e os registros de localização de sete palavras. O layout foi inferido desta amostra e validado por correspondência com o pack. O leitor rejeita formatos, referências de bundle e provedores inesperados. Não é uma implementação universal de Addressables.
+
+[bundles.py](../scripts/bundles.py) lê classes, nomes internos, contêiner e dependências declaradas de cada arquivo em memória. [content.py](../scripts/content.py) verifica cada caminho contra as dependências do catálogo e aplica regras de assunto. O cruzamento é feito com as listas do catálogo. Não reconstrói o grafo completo de referências entre objetos Unity.
+
+[bootstrap.py](../scripts/bootstrap.py) examina os registros de inicialização, o índice MonoScript da base recomposto em memória, o índice de scripts em Addressables e 111 arquivos de dados do pack. A busca dos dez tipos usa nomes simples. A associação a scripts globais usa exclusivamente a referência externa de arquivo e o identificador de objeto, sem considerar a presença de um script prova de execução.
+
+**Repetição.** O processamento inicial por etapas e a execução integrada de [m1.sh](../scripts/m1.sh) coincidiram nas contagens de tabelas, recursos e recortes. Os arquivos derivados, caminhos de assets, nomes de chaves e relatórios brutos ficam em `.local/m1/`. Não há necessidade de executá-los ou versioná-los.
