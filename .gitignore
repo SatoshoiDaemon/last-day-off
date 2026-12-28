@@ -1,0 +1,13 @@
+# M0 publica apenas documentação, hashes e scripts revisados.
+/*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/research/
+/research/*
+!/research/*.md
+!/research/*.sha256
+!/scripts/
+/scripts/*
+!/scripts/*.py
+!/scripts/*.sh
