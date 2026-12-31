@@ -137,3 +137,57 @@ tail -35 .local/m1/replay.log
 [bootstrap.py](../scripts/bootstrap.py) examina os registros de inicialização, o índice MonoScript da base recomposto em memória, o índice de scripts em Addressables e 111 arquivos de dados do pack. A busca dos dez tipos usa nomes simples. A associação a scripts globais usa exclusivamente a referência externa de arquivo e o identificador de objeto, sem considerar a presença de um script prova de execução.
 
 **Repetição.** O processamento inicial por etapas e a execução integrada de [m1.sh](../scripts/m1.sh) coincidiram nas contagens de tabelas, recursos e recortes. Os arquivos derivados, caminhos de assets, nomes de chaves e relatórios brutos ficam em `.local/m1/`. Não há necessidade de executá-los ou versioná-los.
+
+## M2
+
+A M2 reutiliza as referências estruturais de `a9c90ad`. Não é necessário executar de novo a M0 e a M1 para medir o cliente. Ver [ambiente, versões e alternativas](runtime-environment.md) e [marcos da carga](bootstrap-analysis.md).
+
+### Preparação local
+
+Exige Linux x86-64 com KVM acessível, namespaces de usuário e rede, iproute2, util-linux, Bash, GNU coreutils, Python, JDK, REA 7.2.0 e Node 26.13.1. Preparar previamente o SDK com `platform-tools`, `emulator`, `cmdline-tools/latest` e a imagem `system-images;android-36;google_apis;x86_64` rev. 7. Não baixar imagens ou ferramentas pelo laboratório. O roteiro usa `ANDROID_HOME` ou o SDK em `$HOME/Android/Sdk`. Reservar espaço para o disco virtual, snapshot, logs e capturas. Usar somente os APKs locais da linha de base.
+
+```bash
+umask 077
+mkdir -p .local/m2
+python scripts/verify.py
+export REA="${REA:-$PWD/.local/tools/rea}"
+"$REA" --version
+"$REA" doctor > .local/m2/doctor-local.log
+sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+"$sdk/emulator/emulator" -version
+"$sdk/emulator/emulator" -accel-check
+"$sdk/platform-tools/adb" version
+unshare -Urn bash -c 'ip link set lo up && ip -br link && ip route && ip -6 route show default'
+M2_INTERACTIVE=1 bash scripts/m2_runtime.sh
+```
+
+### Roteiro e evidência privada
+
+[m2_runtime.sh](../scripts/m2_runtime.sh) repete a verificação, cria um diretório distinto em `.local/m2/`, separa rede e HOME, cria o AVD, verifica a ABI, salva o snapshot, instala os três APKs e chama [m2_trace.sh](../scripts/m2_trace.sh) duas vezes. Na conclusão normal restaura o snapshot e testa o estado do Android antes de encerrar. Se uma etapa abortar, o encerramento tenta desligar emulador e ADB. Descartar o diretório dessa tentativa após revisar as evidências. Não pressupor restauração em uma execução abortada.
+
+O REA inspeciona dispositivo, pacote, janela e tela. Seu comando de abertura é usado na primeira execução. O retorno de timeout fica registrado para confronto com o PID. A segunda abertura usa a atividade resolvida pelo Android após `stop-adb-app`. Os alvos de captura são retorno do disparo e 15, 45, 90 e 150 s, mais 240 e 360 s na primeira. Cada marca tem o instante real no host. O REA limita a consulta principal a 250 linhas. ADB guarda buffers mais amplos em paralelo. Examine os erros e arquivos efetivamente produzidos antes de interpretar um retorno vazio.
+
+Com `M2_INTERACTIVE=1`, revisar cada captura privada no caminho mostrado. Enter prossegue sem interagir. Somente na mesma geometria e com a opção visível, `immersive` dispensa o tutorial do sistema e `wait` escolhe aguardar no ANR. Depois do redimensionamento, o roteiro oferece separadamente Tab, mouse e toque sobre o botão de fechar do aviso observado. Confirmar apenas se esse mesmo diálogo estiver visível no mesmo ponto. Uma mudança no quadro pode cancelar a tentativa. Não aceitar outros diálogos, iniciar sessão ou alterar validações. Sem a variável, não há essas entradas e avisos do Android podem ocultar o cliente.
+
+**Diferença entre medição e roteiro.** A execução registrada foi assistida, com comandos por etapa dentro do namespace. Na abertura limpa o primeiro coletor interrompeu ao receber o timeout. As capturas e consultas foram retomadas manualmente. Na reabertura houve amostras automáticas até 45 s e complementação manual. O roteiro consolidado inclui tratamento do timeout, mais marcas e controles de entrada. O trecho consolidado até a criação do AVD foi reexecutado com sucesso. O avdmanager avisou que não encontrou devices.xml na imagem, mas gerou o perfil com as dimensões esperadas. A sequência integral não foi repetida de ponta a ponta. Os tempos e a janela dos buffers mudam entre execuções.
+
+Para reproduzir os agregados, definir `lab` com o diretório privado informado pelo roteiro. Na sessão M2 original foi usado o diretório abaixo.
+
+```bash
+lab=.local/m2/lab
+python scripts/m2_signals.py "$lab/cold/complete.log"
+python scripts/m2_signals.py "$lab/restart/complete.log"
+```
+
+[m2_signals.py](../scripts/m2_signals.py) requer um início do processo principal por arquivo em formato `threadtime`, com buffers main, system, crash e events. Se houver rotação, conferir também o fluxo contínuo `device.log`. Não somar buffers sobrepostos. No ensaio, as telas decisivas foram `cold/late.png` e `restart/late.png`. As consultas de memória tardias ficaram em `late.mem` nas respectivas pastas. Os nomes das capturas automáticas seguem as marcas de tempo. Manter todo esse material privado.
+
+### Testes independentes
+
+Sem APK ou SDK, usar Python com SQLite e, para a janela, Tk, Xvfb, xauth e xvfb-run. As tabelas e preferências temporárias ficam em diretórios privados descartados pelos testes.
+
+```bash
+unshare -Urn python scripts/m2_model.py
+unshare -Urn xvfb-run -a -s '-screen 0 1600x1000x24' python -B scripts/m2_desktop.py
+```
+
+Conferir as [invariantes de persistência](persistence-validation.md) e as [limitações de entrada](desktop-runtime.md). O modelo encerra apenas seus processos filhos de teste. Falha de qualquer invariante interrompe o ensaio.
